@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { SECAO_DE, useApp, useMarcas } from '../app/store'
+import { CHAPA_POR_ID, SECAO_DE, useApp, useMarcas } from '../app/store'
 import type { Marcas } from '../dominio/avanco'
 import { registro } from '../dominio/estado'
 import type { Secao } from '../dominio/tipos'
 import { criarMateriais, criarMateriaisFora, todos } from './materiais'
+import { foraDoReport } from '../dados/secoes'
 import { layoutSecao, limites, type CelulaLayout } from '../dados/layout'
 
 const JUNTA = 0.035
@@ -91,6 +92,9 @@ export function SecaoMalha({ secao, rastreada = true, marcas: marcasFixas }: { s
   const layout = useMemo(() => layoutSecao(secao), [secao])
   const mats = useMemo(() => (rastreada ? criarMateriais(secao.acao) : criarMateriaisFora()), [secao.acao, rastreada])
   useEffect(() => () => todos(mats).forEach(m => m.dispose()), [mats])
+  // Fileira sob a comporta: fora do escopo do report, no tom da estrutura e sem clique.
+  const matsFora = useMemo(() => criarMateriaisFora(), [])
+  useEffect(() => () => todos(matsFora).forEach(m => m.dispose()), [matsFora])
   const marcasAbertas = useMarcas()
   const marcas = marcasFixas ?? marcasAbertas
   const hover = useApp(s => s.hover)
@@ -100,18 +104,19 @@ export function SecaoMalha({ secao, rastreada = true, marcas: marcasFixas }: { s
   const ativa = passiva || (rastreada && (nav.nivel !== 'secao' || nav.secaoId === secao.id))
   const raycast = ativa ? THREE.Mesh.prototype.raycast : semRaycast
   const reparadas = useMemo(() => rastreada && secao.acao === 'reparo'
-    ? layout.filter(c => registro(marcas, c.id).status === 'concluida') : [], [rastreada, secao.acao, layout, marcas])
+    ? layout.filter(c => !foraDoReport(CHAPA_POR_ID[c.id]) && registro(marcas, c.id).status === 'concluida') : [], [rastreada, secao.acao, layout, marcas])
 
   return (
     <group name={passiva ? undefined : secao.id} position={secao.transform.pos} rotation={secao.transform.rot}
       userData={passiva ? {} : { secaoId: secao.id, mats }}>
       {layout.map(c => {
-        const st = rastreada ? registro(marcas, c.id).status : 'pendente'
-        const destaque = !passiva && (rastreada && secaoInteira || (nav.nivel === 'secao' && (hover === c.id || selecionada === c.id)))
+        const fora = foraDoReport(CHAPA_POR_ID[c.id])
+        const st = rastreada && !fora ? registro(marcas, c.id).status : 'pendente'
+        const destaque = !passiva && !fora && (rastreada && secaoInteira || (nav.nivel === 'secao' && (hover === c.id || selecionada === c.id)))
         return (
           <mesh key={c.id} name={passiva ? undefined : c.id} position={c.pos} geometry={geometria(c)}
-            material={destaque ? mats[st].destaque : mats[st].normal}
-            castShadow receiveShadow raycast={raycast} userData={passiva ? {} : { chapaId: c.id, secaoId: secao.id }} />
+            material={fora ? matsFora.pendente.normal : destaque ? mats[st].destaque : mats[st].normal}
+            castShadow receiveShadow raycast={fora ? semRaycast : raycast} userData={passiva ? {} : { chapaId: c.id, secaoId: secao.id }} />
         )
       })}
       {secao.acao === 'reparo' && <Fixacoes celulas={reparadas} />}

@@ -1,3 +1,4 @@
+import { foraDoReport } from '../dados/secoes'
 import { useMemo } from 'react'
 import { SECAO_DE, useApp, useMarcas, useVagao } from '../app/store'
 import { chapasDoReport } from '../dados/cronograma'
@@ -18,7 +19,7 @@ export function Etiquetas() {
   const nivel = useApp(s => s.nav.nivel)
   const hover = useApp(s => s.hover)
   const hoverVagao = useApp(s => s.hoverVagao)
-  const p = useMemo(() => progressoPorSecao(vagao.chapas, marcas), [vagao, marcas])
+  const p = useMemo(() => progressoPorSecao(vagao.chapas.filter(c => !foraDoReport(c)), marcas), [vagao, marcas])
   const secaoHover = hover ? SECAO_DE[hover]?.id : null
   const vis = nivel === 'carro'
   return (

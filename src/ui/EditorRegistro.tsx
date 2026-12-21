@@ -1,3 +1,4 @@
+import { foraDoReport } from '../dados/secoes'
 import { useMemo, useState } from 'react'
 import { useApp } from '../app/store'
 import { VAGAO_POR_ID, VAGOES } from '../dados/vagoes'
@@ -23,7 +24,7 @@ export function EditorRegistro({ inicial, onFechar }: { inicial: LinhaRegistro |
   const [apagando, setApagando] = useState(false)
 
   const marcas = dados.chapas[vagaoId] ?? SEM_MARCAS
-  const todas = useMemo(() => VAGAO_POR_ID[vagaoId].chapas.map(c => c.id), [vagaoId])
+  const todas = useMemo(() => VAGAO_POR_ID[vagaoId].chapas.filter(c => !foraDoReport(c)).map(c => c.id), [vagaoId])
   const sugestoes = useMemo(() => {
     const q = busca.trim().toUpperCase()
     return todas
