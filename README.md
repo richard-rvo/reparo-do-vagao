@@ -29,13 +29,15 @@ No Report, o PDF (A4 paisagem) e o CSV ficam na barra à esquerda.
 - O **real** vem da data de conclusão de cada chapa.
 - O **previsto** sai do cronograma ([`src/dados/cronograma.ts`](src/dados/cronograma.ts)): cada fase
   divide as suas chapas pelos dias úteis (sem sábado, domingo, 24, 25 e 31/12 e 01/01). O número de
-  um dia pode ser ajustado na tabela.
+  um dia pode ser digitado na tabela (em qualquer data): ele sai do total e o que sobra é repartido
+  nos demais dias do cronograma, que continua terminando no mesmo dia. O card "Previsto", o desvio e
+  a linha de base da curva S usam esse mesmo previsto.
 - Chapas concluídas antes do início contam como partida no previsto e no real.
 - A fileira do fundo que fica sob a comporta está fora do escopo.
 
 ## Meta, inversão das máquinas e registro
 
-O cronograma publicado é a linha de base e não muda. A meta é de 12 chapas por dia útil no vagão
+O cronograma publicado é a linha de base; só o previsto digitado na tabela o redistribui. A meta é de 12 chapas por dia útil no vagão
 que está em reparo; o realizado e a projeção de cada pacote saem das chapas marcadas. Quando as
 máquinas se invertem, acrescente uma linha em `TURNOS`, em `src/dados/cronograma.ts` (e, para mudar
 a meta, `META`).

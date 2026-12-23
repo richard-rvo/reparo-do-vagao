@@ -47,6 +47,8 @@ export interface Avanco {
   inicio: string
   fim: string
   dias: LinhaDia[]
+  /** linha de base em chapas acumuladas (o publicado com o previsto digitado): a mesma do card e da curva S */
+  base: PontoBase[]
 }
 
 /** Feriados fora do plano (MM-DD). */
@@ -82,10 +84,41 @@ const somar = (mapa: Record<string, number>, ate: string) =>
   Object.entries(mapa).reduce((n, [dia, v]) => (dia <= ate ? n + v : n), 0)
 
 /**
+ * Previsto de cada dia: o cronograma publicado recalculado com o que foi digitado no diário. O dia
+ * digitado (em qualquer data, até fora do publicado) vale o que foi digitado e sai do total; o que
+ * sobra é repartido nos demais dias do publicado, na proporção de cada um. O total e o fim do
+ * publicado não mudam (se o digitado passar do total, os demais dias ficam com zero).
+ */
+export function cotasPrevistas(pacotes: Pacote[], diario: Record<string, LinhaDiario>, total: number): Record<string, number> {
+  const publicado = linhaPublicada(pacotes)
+  const digitado: Record<string, number> = {}
+  for (const [dia, l] of Object.entries(diario)) if (l.planejado !== null) digitado[dia] = l.planejado
+  const livres = publicado.slice(1).map((p, i) => ({ dia: p.dia, peso: p.chapas - publicado[i].chapas })).filter(p => !(p.dia in digitado))
+  const peso = livres.reduce((n, p) => n + p.peso, 0)
+  const resto = Math.max(0, total - Object.values(digitado).reduce((n, v) => n + v, 0))
+  const cota: Record<string, number> = { ...digitado }
+  let acum = 0
+  for (const p of livres) {
+    const antes = peso ? Math.round((resto * acum) / peso) : 0
+    acum += p.peso
+    cota[p.dia] = (peso ? Math.round((resto * acum) / peso) : 0) - antes
+  }
+  return cota
+}
+
+/** Linha de base acumulada a partir das cotas do dia, com um ponto zerado no dia útil anterior. */
+function linhaDasCotas(cota: Record<string, number>, total: number): PontoBase[] {
+  const dias = Object.keys(cota).sort()
+  if (!dias.length) return []
+  let n = 0
+  return [{ dia: diaUtilAnterior(dias[0]), chapas: 0 }, ...dias.map(dia => ({ dia, chapas: Math.min(total, (n += cota[dia])) }))]
+}
+
+/**
  * Previsto × real. O previsto é o cronograma publicado (cada pacote reparte as chapas por igual nos
- * dias úteis dele); o planejado ajustado à mão no diário substitui o do dia. Chapa feita antes do
- * publicado é avanço. Concluída sem data conta hoje. O desvio é o real menos o previsto, em pontos
- * percentuais do total.
+ * dias úteis dele), recalculado com o que foi digitado no diário (`cotasPrevistas`). Chapa feita
+ * antes do publicado é avanço. Concluída sem data conta hoje. O desvio é o real menos o previsto,
+ * em pontos percentuais do total.
  */
 export function montarAvanco({ ids, inicio: desde }: Plano, pacotes: Pacote[], marcas: Marcas, diario: Record<string, LinhaDiario>, hoje: string): Avanco {
   const total = ids.length
@@ -99,10 +132,8 @@ export function montarAvanco({ ids, inicio: desde }: Plano, pacotes: Pacote[], m
     feitas++
   }
 
-  const cota: Record<string, number> = {}
-  const base = linhaPublicada(pacotes)
-  base.slice(1).forEach((p, i) => { cota[p.dia] = p.chapas - base[i].chapas })
-  for (const [dia, l] of Object.entries(diario)) if (l.planejado !== null) cota[dia] = l.planejado
+  const cota = cotasPrevistas(pacotes, diario, total)
+  const base = linhaDasCotas(cota, total)
 
   const comMeta = Object.keys(cota).sort()
   const inicio = comMeta[0] ?? hoje
@@ -127,7 +158,7 @@ export function montarAvanco({ ids, inicio: desde }: Plano, pacotes: Pacote[], m
   const realPct = pct(feitas, total)
   const previstoPct = pct(previsto, total)
   return {
-    total, feitas, desvioChapas, inicio, fim, dias: linhas, realPct, previstoPct,
+    total, feitas, desvioChapas, inicio, fim, dias: linhas, base, realPct, previstoPct,
     desvioPct: Math.round((realPct - previstoPct) * 10) / 10,
     situacao: hoje < inicio && !feitas ? 'a iniciar' : desvioChapas > 0 ? 'adiantado' : desvioChapas < 0 ? 'atrasado' : 'no prazo',
   }

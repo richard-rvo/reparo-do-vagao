@@ -10,8 +10,9 @@ const tempo = (iso: string) => Date.parse(iso) / DIA_MS
 interface Props { dias: LinhaDia[]; hoje: string; base: PontoBase[]; total: number; feitas: number }
 
 /**
- * Real contra o cronograma publicado, num eixo de datas. A distância horizontal entre o real de
- * hoje e a linha publicada é o adiantamento (ou atraso) em dias.
+ * Real contra a linha de base (o cronograma publicado recalculado com o previsto digitado), num eixo
+ * de datas. A distância horizontal entre o real de hoje e a linha de base é o adiantamento (ou
+ * atraso) em dias.
  */
 export function CurvaS(props: Props) {
   return (
@@ -19,7 +20,7 @@ export function CurvaS(props: Props) {
       <h2>Curva S <small>% acumulado</small></h2>
       <Grafico {...props} formato="tela" />
       <Grafico {...props} formato="papel" />
-      <p className="legenda"><span><i className="traco previsto" />Cronograma publicado</span><span><i className="traco real" />Real</span><span><i className="traco linha-hoje" />Hoje</span></p>
+      <p className="legenda"><span><i className="traco previsto" />Previsto (linha de base)</span><span><i className="traco real" />Real</span><span><i className="traco linha-hoje" />Hoje</span></p>
     </section>
   )
 }
@@ -44,7 +45,7 @@ function Grafico({ dias, hoje, base, total, feitas, formato }: Props & { formato
   const yAtual = atual ? y(atual.pct) : 0
 
   return (
-      <svg className={'curva ' + formato} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Curva S: cronograma publicado e real acumulados">
+      <svg className={'curva ' + formato} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Curva S: previsto e real acumulados">
         {[0, 25, 50, 75, 100].map(p => (
           <g key={p}>
             <line className="grade" x1={E} x2={W - D} y1={y(p)} y2={y(p)} />

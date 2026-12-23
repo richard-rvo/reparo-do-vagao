@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { FASES, chapasDaFase, pacotes, plano } from '../dados/cronograma'
 import { SEQUENCIA_FUNDO } from '../dados/sequencia'
-import { diaUtilAnterior, diasUteis, folgaPublicada, linhaPublicada, montarAvanco, projetar, type Marcas, type Plano } from './avanco'
+import { cotasPrevistas, diaUtilAnterior, diasUteis, folgaPublicada, linhaPublicada, montarAvanco, projetar, type Marcas, type Plano } from './avanco'
 
 /** O realizado de 07 a 11/12: 9 no dia 07, 14 no dia 09 e 9 no dia 10. */
 const trintaEDuas: Marcas = Object.fromEntries(SEQUENCIA_FUNDO.flat().slice(0, 32).map((id, i) =>
@@ -36,6 +36,35 @@ test('planejado do diário substitui o do dia e o texto aparece', () => {
   const r = montarAvanco(v01, p01, {}, { '2027-01-08': { planejado: 0, desvio: 'Chuva' } }, '2027-01-08')
   expect(r.previstoPct).toBe(0)
   expect(r.dias.find(d => d.dia === '2027-01-08')).toMatchObject({ previsto: 0, texto: 'Chuva' })
+})
+
+test('previsto digitado sai do total e o resto do publicado se reorganiza, sem mudar o fim', () => {
+  const diario = { '2026-12-09': { planejado: 9, desvio: '' }, '2026-12-10': { planejado: 9, desvio: '' }, '2026-12-11': { planejado: 12, desvio: '' } }
+  const cota = cotasPrevistas(p02, diario, 176)
+  expect(Object.values(cota).reduce((n, v) => n + v, 0)).toBe(176)
+  expect(cota['2026-12-09']).toBe(9)
+  expect(Object.keys(cota).sort().at(-1)).toBe('2027-01-07')
+  const r = montarAvanco(v02, p02, {}, diario, '2026-12-23')
+  const semDigitar = montarAvanco(v02, p02, {}, {}, '2026-12-23')
+  expect(r.previstoPct).toBeGreaterThan(semDigitar.previstoPct)
+  expect(r.previstoPct).toBeLessThan(Math.round(((30 + semDigitar.previstoPct * 1.76) / 176) * 1000) / 10)
+  expect(r.dias.at(-1)!.previstoPct).toBe(100)
+})
+
+test('curva S e card usam a mesma linha de base', () => {
+  const diario = { '2026-12-11': { planejado: 12, desvio: '' }, '2026-12-18': { planejado: 4, desvio: '' } }
+  const r = montarAvanco(v02, p02, trintaEDuas, diario, '2026-12-23')
+  const hoje = r.base.findLast(p => p.dia <= '2026-12-23')!.chapas
+  expect(r.previstoPct).toBe(Math.round((hoje / 176) * 1000) / 10)
+  expect(r.base[0]).toEqual({ dia: '2026-12-10', chapas: 0 })
+  expect(r.base.at(-1)).toEqual({ dia: '2027-01-07', chapas: 176 })
+  for (const d of r.dias) expect(d.previstoPct).toBe(Math.round(((r.base.findLast(p => p.dia <= d.dia)?.chapas ?? 0) / 176) * 1000) / 10)
+})
+
+test('digitado acima do total: os demais dias ficam com zero e o previsto para em 100%', () => {
+  const r = montarAvanco(v02, p02, {}, { '2026-12-14': { planejado: 200, desvio: '' } }, '2026-12-14')
+  expect(r.previstoPct).toBe(100)
+  expect(r.dias.find(d => d.dia === '2026-12-15')!.previsto).toBe(0)
 })
 
 test('antes do publicado e sem nada feito: a iniciar', () => {

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useApp, useMarcas, useVagao } from '../../app/store'
 import { META, pacotes, plano } from '../../dados/cronograma'
-import { linhaPublicada, montarAvanco, type LinhaDiario } from '../../dominio/avanco'
+import { montarAvanco, type LinhaDiario } from '../../dominio/avanco'
 import { hojeISO } from '../../dominio/estado'
 import logo from '../../assets/arcelormittal.png'
 import { dataBR, pctBR, sinal } from '../formatos'
@@ -21,7 +21,6 @@ export function Report({ vagaoId }: { vagaoId?: string }) {
   const diario = useApp(s => s.dados.diario[vagao.id]) ?? SEM_DIARIO
   const hoje = hojeISO()
   const a = useMemo(() => montarAvanco(plano(vagao.id), pacotes(vagao.id), marcas, diario, hoje), [vagao.id, marcas, diario, hoje])
-  const base = useMemo(() => linhaPublicada(pacotes(vagao.id)), [vagao.id])
   return (
     <main className="report" data-vagao={vagao.id}>
       <header>
@@ -44,7 +43,7 @@ export function Report({ vagaoId }: { vagaoId?: string }) {
 
       <div className="colunas">
         <div>
-          <CurvaS dias={a.dias} hoje={hoje} base={base} total={a.total} feitas={a.feitas} />
+          <CurvaS dias={a.dias} hoje={hoje} base={a.base} total={a.total} feitas={a.feitas} />
           <Mapa vagaoId={vagao.id} />
         </div>
         <Diario key={vagao.id} vagaoId={vagao.id} dias={a.dias} hoje={hoje} />
